@@ -501,7 +501,6 @@ class beam_effects(object):
                 pointing_errors_to_loop_over=[[0.,0.,0.]]
             for i,syst_box in enumerate(syst_boxes):
                 print("pointing_errors_to_loop_over=",pointing_errors_to_loop_over)
-                print("beam_effects.__init__: syst box i={} is identically vanishing?".format(i),np.all(syst_box==0))
                 if N_pointing_errors_max>0:
                     for j in range(1,len(pointing_errors_to_loop_over)):
                         pointing_error=pointing_errors_to_loop_over[j]
@@ -1258,7 +1257,10 @@ class cosmo_stats(object):
                 assert 1==0, "not yet implemented"
         
         # binning considerations
-        bin_denom=2.2
+        # OK FOR LINEARLY SPACED BINS
+        # bin_denom=2.2
+        # OK FOR LINEARLY SPACED BINS
+        bin_denom=10
         if Nkperp==0:
             Nkperp=int(Nxy/bin_denom)
         if Nkpar==0:
@@ -1273,13 +1275,22 @@ class cosmo_stats(object):
         # voxel grids for cyl binning
         if (self.Nkpar is not None and self.Nkpar!=0 and Nxy>1): # first two conditions: 3D box: make sure you don't intend to bin spherically
                                                                  # last condition: intend to create a 1D box
-            kperpbins=np.linspace(0,self.kmax_box_xy, self.Nkperp+1)
-            bin_width=kperpbins[1]-kperpbins[0]
-            self.kperpbins=kperpbins +0.5*bin_width
+            # kperpbins=np.linspace(0,self.kmax_box_xy, self.Nkperp+1)
+            # bin_width=kperpbins[1]-kperpbins[0]
+            # self.kperpbins=kperpbins +0.5*bin_width
             
-            kparbins=np.linspace(0,self.kmax_box_z-self.kmin_box_z, self.Nkpar+1)
-            bin_width=kparbins[1]-kparbins[0]
-            self.kparbins=kparbins +0.5*bin_width
+            # kparbins=np.linspace(0,self.kmax_box_z-self.kmin_box_z, self.Nkpar+1)
+            # bin_width=kparbins[1]-kparbins[0]
+            # self.kparbins=kparbins +0.5*bin_width
+
+            kperpbins=np.logspace(np.log10(self.kmin_box_xy.value),np.log10(self.kmax_box_xy.value),self.Nkperp+1)*self.kmin_box_xy.unit
+            self.kperpbins=kperpbins
+
+            kparbins=np.logspace(np.log10(self.kmin_box_z.value),np.log10(self.kmax_box_z.value),self.Nkpar+1)*self.kmin_box_z.unit
+            self.kparbins=kparbins
+
+            print("kperpbins=",kperpbins)
+            print("kparbins=",kparbins)
             
             self.kperpbins_grid,self.kparbins_grid=np.meshgrid(self.kperpbins,self.kparbins, indexing="ij")
         
@@ -1923,7 +1934,7 @@ class simulate_array(beam_effects): # developed with rectangular arrays in mind
                            c=baseline_colours[::skip],rasterized=True) # it's just gonna look like a diagonal blob (hopefully)
 
         ### for the chromaticity-of-baselines figure ###
-        plt.xlabel("k$_\perp$ (1/Mpc)")
+        plt.xlabel("projected uv")
         plt.ylabel("ν (MHz)")
         ax=plt.gca()
         cbar=plt.colorbar(mappable=mappable,ax=ax,label="proxy for baseline length")
@@ -2383,12 +2394,10 @@ def memo_ii_plotter(ensemble_of_spectra:np.ndarray,                       # inde
                 if actualmin<0:
                     vmin_use=1e-6
                 norm=LogNorm(vmin=vmin_use,vmax=actualmax)
-                print("norm_ext not None -> pos min val sub-branch (LogNorm)")
             else:
                 if isinstance(ne, u.Quantity):
                     ne=ne.value
                 norm=SymLogNorm(1e-5*large,vmin=-1.5*large,vmax=1.5*large)
-                print("norm_ext not None -> neg min val subbranch (SymLogNorm)")
         
         im=axs[i][j].imshow(spec_to_plot.T, cmap=colourmap, origin="lower", extent=cyl_extent, norm=norm)
         xlims_to_use=axs[i][j].get_xlim()

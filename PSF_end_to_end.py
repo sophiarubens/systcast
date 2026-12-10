@@ -50,7 +50,7 @@ P_in_options=[
 
               ]
 ft=0.25 # 1/np.sqrt(2)
-recalc=False
+recalc=True
 
 for P_case in P_in_options:
     P_in,P_name,e2enorm,law=P_case
@@ -65,13 +65,24 @@ for P_case in P_in_options:
         P_Tb=fromTb.P_binned_MC_complete.value.T
         np.save("P_"+P_name+"_Tb.npy",P_Tb)
 
-        Delta_kperp=fromTb.Deltakxy
-        Delta_kpar=fromTb.Deltakz
-        kperp_bin_grid=fromTb.kperpbins_grid[:-1,:-1]+0.5*Delta_kperp
-        kpar_bin_grid=fromTb.kparbins_grid[:-1,:-1]+0.5*Delta_kpar
+        # good for when you have linearly spaced bins
+        # Delta_kperp=fromTb.Deltakxy
+        # Delta_kpar=fromTb.Deltakz
+        # kperp_bin_grid=fromTb.kperpbins_grid[:-1,:-1]+0.5*Delta_kperp
+        # kpar_bin_grid=fromTb.kparbins_grid[:-1,:-1]+0.5*Delta_kpar
+
+        # good for when you have log-spaced bins
+        kperp_bins_grid=fromTb.kperpbins_grid
+        kpar_bins_grid=fromTb.kparbins_grid
+        kperp_offsets=10**(0.5*np.diff(np.log10(kperp_bins_grid.value),axis=0))*kperp_bins_grid.unit
+        kpar_offsets= 10**(0.5*np.diff(np.log10(kpar_bins_grid.value), axis=1))*kpar_bins_grid.unit
+        print("shapes of kperp_bins_grid, kpar_bins_grid, kperp_offsets, kpar_offsets: ",kperp_bins_grid.shape, kpar_bins_grid.shape, kperp_offsets.shape, kpar_offsets.shape)
+        kperp_bin_grid=kperp_bins_grid[:-1,:-1]+kperp_offsets[:,:-1]
+        kpar_bin_grid=kpar_bins_grid[:-1,:-1]+kpar_offsets[:-1,:]
+
         print("kperp_bin_grid.shape=",kperp_bin_grid.shape)
         kcyl_bin_grid=np.sqrt(kperp_bin_grid**2+kpar_bin_grid**2)
-        P_true=law(kcyl_bin_grid.value).T
+        P_true=law(kcyl_bin_grid.value)*power_unit
         np.save("P_true_"+P_name+"_Tb.npy",P_Tb)
 
         fromTbM=cosmo_stats(Lxy,Lz=Lz,
@@ -81,7 +92,7 @@ for P_case in P_in_options:
                             frac_tol=ft, nu_ctr=600*u.MHz)
         fromTbM.power_Monte_Carlo()
         print("P Tb M calc complete")
-        P_TbM=fromTbM.P_binned_MC_complete.value.T
+        P_TbM=fromTbM.P_binned_MC_complete.value
         P_denominator_TbM=fromTbM.estimator_denom.value
         np.save("P_"+P_name+"_TbM.npy",P_TbM)
         np.save("P_denominator_"+P_name+"_TbM.npy",P_denominator_TbM)
@@ -93,7 +104,7 @@ for P_case in P_in_options:
                             frac_tol=ft, nu_ctr=600*u.MHz)
         fromTbX.power_Monte_Carlo()
         print("P Tb X calc complete")
-        P_TbX=fromTbX.P_binned_MC_complete.value.T
+        P_TbX=fromTbX.P_binned_MC_complete.value
         np.save("P_"+P_name+"_TbX.npy",P_TbX)
 
         fromTbMX=cosmo_stats(Lxy,Lz=Lz,
@@ -104,66 +115,96 @@ for P_case in P_in_options:
                                 frac_tol=ft, nu_ctr=600*u.MHz)
         fromTbMX.power_Monte_Carlo()
         print("P Tb M X calc complete")
-        P_TbMX=fromTbMX.P_binned_MC_complete.value.T
+        P_TbMX=fromTbMX.P_binned_MC_complete.value
         P_denominator_TbMX=fromTbMX.estimator_denom.value
         np.save("P_"+P_name+"_TbMX.npy",P_TbMX)
         np.save("P_denominator_"+P_name+"_TbMX.npy",P_denominator_TbMX)
 
         print("completed Monte Carlos")
 
+        kperpbins_grid=fromTb.kperpbins_grid
+        kparbins_grid=fromTb.kparbins_grid
+        np.savetxt("kperpbins_grid.txt",kperpbins_grid.value)
+        np.savetxt("kparbins_grid.txt",kparbins_grid.value)
+
         k_perp_out=fromTb.kperpbins[:-1]
         k_par_out= fromTb.kparbins[:-1]
         cyl_extent=[k_perp_out[0].value,k_perp_out[-1].value,k_par_out[0].value,k_par_out[-1].value]
         np.savetxt("cyl_extent.txt",cyl_extent)
     else:
-        P_true=np.load("P_true_"+P_name+"_Tb.npy")
-        P_Tb=np.load("P_"+P_name+"_Tb.npy")
-        P_TbM=np.load("P_"+P_name+"_TbM.npy")
-        P_TbX=np.load("P_"+P_name+"_TbX.npy")
-        P_TbMX=np.load("P_"+P_name+"_TbMX.npy")
+        P_true=np.load("P_true_"+P_name+"_Tb.npy")*power_unit
+        P_Tb=np.load("P_"+P_name+"_Tb.npy")*power_unit
+        P_TbM=np.load("P_"+P_name+"_TbM.npy")*power_unit
+        P_TbX=np.load("P_"+P_name+"_TbX.npy")*power_unit
+        P_TbMX=np.load("P_"+P_name+"_TbMX.npy")*power_unit
 
         P_denominator_TbM=np.load("P_denominator_"+P_name+"_TbM.npy")
         P_denominator_TbMX=np.load("P_denominator_"+P_name+"_TbMX.npy")
 
         cyl_extent=np.genfromtxt("cyl_extent.txt")
 
+        kperpbins_grid=np.genfromtxt("kperpbins_grid.txt")/u.Mpc
+        kparbins_grid=np.genfromtxt("kperpbins_grid.txt")/u.Mpc
+
+    print("nan mean, std of P_true: ",np.nanmean(P_true),np.nanstd(P_true))
+    print("N nans,infs in P_true: ",np.sum(np.isnan(P_true)),np.sum(np.isinf(P_true)))
+    print("N nans, infs in kperpbins_grid,kparbins_grid: ",np.sum(np.isnan(kperpbins_grid)),np.sum(np.isinf(kperpbins_grid)),np.sum(np.isnan(kparbins_grid)),np.sum(np.isinf(kparbins_grid)))
+    print("kperpbins_grid.shape,kparbins_grid.shape,P_true.shape: ",kperpbins_grid.shape,kparbins_grid.shape,P_true.shape)
+    print("type(P_true) =",type(P_true))
+    plt.figure()
+    plt.pcolor(
+               kperpbins_grid,kparbins_grid,
+               P_true.value,
+               cmap=cmasher.horizon,
+               )
+    plt.savefig("P_true_validation.png")
+    plt.close()
+
     _,axs=plt.subplots(1,5,figsize=(12,6),
                        sharey=True,layout="constrained")
-    im=axs[0].imshow(P_true,extent=cyl_extent,cmap=cmasher.horizon,origin="lower",
+    im=axs[0].pcolor(
+                     kperpbins_grid.value,kparbins_grid.value,
+                     P_true.value,
                     norm=e2enorm,
-                    aspect=aspect)
+                    cmap=cmasher.horizon,
+                    # aspect=aspect
+                    )
     plt.colorbar(im,ax=axs[0])
     axs[0].set_title("True power\n ")
 
-    res=P_Tb-P_true
-    im=axs[1].imshow(res/P_true,extent=cyl_extent,cmap="managua",origin="lower",
-                    norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true)),
-                    aspect=aspect)
+    res=P_Tb-P_true.value
+    im=axs[1].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+                    norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
+                    # aspect=aspect
+                    )
     plt.colorbar(im,ax=axs[1])
     axs[1].set_title("From T$_b$")
 
-    res=P_TbM-P_true
-    im=axs[2].imshow(res/P_true,extent=cyl_extent,cmap="managua",origin="lower",
-                     norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true)),
-                     aspect=aspect)
+    res=P_TbM-P_true.value
+    im=axs[2].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+                     norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
+                    #  aspect=aspect
+                     )
     plt.colorbar(im,ax=axs[2])
     axs[2].set_title("                      Fractional residuals\nFrom T$_b$, M")
 
-    res=P_TbX-P_true
-    im=axs[3].imshow(res/P_true,extent=cyl_extent,cmap="managua",origin="lower",
-                    norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true)),
-                    aspect=aspect)
+    res=P_TbX-P_true.value
+    im=axs[3].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+                    norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
+                    # aspect=aspect
+                    )
     plt.colorbar(im,ax=axs[3])
     axs[3].set_title("From T$_b$, X")
 
-    res=P_TbMX-P_true
-    im=axs[4].imshow(res/P_true,extent=cyl_extent,cmap="managua",origin="lower",
-                     norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true)),
-                     aspect=aspect)
+    res=P_TbMX-P_true.value
+    im=axs[4].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+                     norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
+                    #  aspect=aspect
+                     )
     plt.colorbar(im,ax=axs[4])
     axs[4].set_title("From T$_b$, M, X")
     
-    # plt.suptitle(P_name+" power end-to-end comparison")
+    plt.suptitle(P_name+" power end-to-end comparison")
 
     for i in range(5):
         axs[i].set_xlabel("k$_{\perp}$ (1/Mpc)")
