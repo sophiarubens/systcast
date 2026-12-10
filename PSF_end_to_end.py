@@ -49,8 +49,8 @@ P_in_options=[
               [ normed_inc_pwr, "growing_power_law",  Norm_inc,  incr_law  ]
 
               ]
-ft=0.25 # 1/np.sqrt(2)
-recalc=True
+ft=1 # 1/np.sqrt(2), 0.25, 0.01
+recalc=False
 
 for P_case in P_in_options:
     P_in,P_name,e2enorm,law=P_case
@@ -62,7 +62,7 @@ for P_case in P_in_options:
                             frac_tol=ft, nu_ctr=600*u.MHz)
         fromTb.power_Monte_Carlo()
         print("P Tb calc complete")
-        P_Tb=fromTb.P_binned_MC_complete.value.T
+        P_Tb=fromTb.P_binned_MC_complete.value
         np.save("P_"+P_name+"_Tb.npy",P_Tb)
 
         # good for when you have linearly spaced bins
@@ -72,17 +72,25 @@ for P_case in P_in_options:
         # kpar_bin_grid=fromTb.kparbins_grid[:-1,:-1]+0.5*Delta_kpar
 
         # good for when you have log-spaced bins
+        # kperp_bins_grid=fromTb.kperpbins_cartgrid
+        # kpar_bins_grid=fromTb.kparbins_cartgrid
         kperp_bins_grid=fromTb.kperpbins_grid
         kpar_bins_grid=fromTb.kparbins_grid
-        kperp_offsets=10**(0.5*np.diff(np.log10(kperp_bins_grid.value),axis=0))*kperp_bins_grid.unit
-        kpar_offsets= 10**(0.5*np.diff(np.log10(kpar_bins_grid.value), axis=1))*kpar_bins_grid.unit
-        print("shapes of kperp_bins_grid, kpar_bins_grid, kperp_offsets, kpar_offsets: ",kperp_bins_grid.shape, kpar_bins_grid.shape, kperp_offsets.shape, kpar_offsets.shape)
-        kperp_bin_grid=kperp_bins_grid[:-1,:-1]+kperp_offsets[:,:-1]
-        kpar_bin_grid=kpar_bins_grid[:-1,:-1]+kpar_offsets[:-1,:]
+        kperp_bins=fromTb.kperpbins
+        kpar_bins=fromTb.kparbins
+        # kperp_offsets=np.log(0.5*np.diff(np.exp(kperp_bins_grid.value),axis=0))*kperp_bins_grid.unit # decaying -> saturated; growing -> ramp
+        # kpar_offsets= np.log(0.5*np.diff(np.exp(kpar_bins_grid.value), axis=1))*kpar_bins_grid.unit
+        kperp_offsets=0.5*np.log(np.diff(np.exp(kperp_bins_grid.value),axis=0))*kperp_bins_grid.unit
+        kpar_offsets= 0.5*np.log(np.diff(np.exp(kpar_bins_grid.value), axis=1))*kpar_bins_grid.unit
+        # kperp_offsets=np.log(np.diff(np.exp(0.5*kperp_bins_grid.value),axis=0))*kperp_bins_grid.unit # ...
+        # kpar_offsets= np.log(np.diff(np.exp(0.5*kpar_bins_grid.value), axis=1))*kpar_bins_grid.unit
+        print("shapes of kperp_bins, kpar_bins, kperp_offsets, kpar_offsets: ",kperp_bins.shape, kpar_bins.shape, kperp_offsets.shape, kpar_offsets.shape)
+        kperp_bin_for_Ptrue=kperp_bins_grid[:-1,:-1]+kperp_offsets[:,:-1]
+        kpar_bin_for_Ptrue=kpar_bins_grid[:-1,:-1]+kpar_offsets[:-1,:]
 
-        print("kperp_bin_grid.shape=",kperp_bin_grid.shape)
-        kcyl_bin_grid=np.sqrt(kperp_bin_grid**2+kpar_bin_grid**2)
-        P_true=law(kcyl_bin_grid.value)*power_unit
+        print("kperp_bin_for_Ptrue.shape=",kperp_bin_for_Ptrue.shape)
+        kcyl_bins_for_Ptrue=np.sqrt(kperp_bin_for_Ptrue**2+kpar_bin_for_Ptrue**2)
+        P_true=law(kcyl_bins_for_Ptrue.value)*power_unit # still an ij-indexed quantity
         np.save("P_true_"+P_name+"_Tb.npy",P_Tb)
 
         fromTbM=cosmo_stats(Lxy,Lz=Lz,
@@ -122,10 +130,10 @@ for P_case in P_in_options:
 
         print("completed Monte Carlos")
 
-        kperpbins_grid=fromTb.kperpbins_grid
-        kparbins_grid=fromTb.kparbins_grid
-        np.savetxt("kperpbins_grid.txt",kperpbins_grid.value)
-        np.savetxt("kparbins_grid.txt",kparbins_grid.value)
+        kperpbins=fromTb.kperpbins
+        kparbins=fromTb.kparbins
+        np.savetxt("kperpbins.txt",kperpbins.value)
+        np.savetxt("kparbins.txt",kparbins.value)
 
         k_perp_out=fromTb.kperpbins[:-1]
         k_par_out= fromTb.kparbins[:-1]
@@ -133,38 +141,41 @@ for P_case in P_in_options:
         np.savetxt("cyl_extent.txt",cyl_extent)
     else:
         P_true=np.load("P_true_"+P_name+"_Tb.npy")*power_unit
-        P_Tb=np.load("P_"+P_name+"_Tb.npy")*power_unit
-        P_TbM=np.load("P_"+P_name+"_TbM.npy")*power_unit
-        P_TbX=np.load("P_"+P_name+"_TbX.npy")*power_unit
-        P_TbMX=np.load("P_"+P_name+"_TbMX.npy")*power_unit
+        P_Tb=np.load("P_"+P_name+"_Tb.npy")
+        P_TbM=np.load("P_"+P_name+"_TbM.npy")
+        P_TbX=np.load("P_"+P_name+"_TbX.npy")
+        P_TbMX=np.load("P_"+P_name+"_TbMX.npy")
 
         P_denominator_TbM=np.load("P_denominator_"+P_name+"_TbM.npy")
         P_denominator_TbMX=np.load("P_denominator_"+P_name+"_TbMX.npy")
 
         cyl_extent=np.genfromtxt("cyl_extent.txt")
 
-        kperpbins_grid=np.genfromtxt("kperpbins_grid.txt")/u.Mpc
-        kparbins_grid=np.genfromtxt("kperpbins_grid.txt")/u.Mpc
+        kperpbins=np.genfromtxt("kperpbins.txt")/u.Mpc
+        kparbins=np.genfromtxt("kparbins.txt")/u.Mpc
 
     print("nan mean, std of P_true: ",np.nanmean(P_true),np.nanstd(P_true))
     print("N nans,infs in P_true: ",np.sum(np.isnan(P_true)),np.sum(np.isinf(P_true)))
-    print("N nans, infs in kperpbins_grid,kparbins_grid: ",np.sum(np.isnan(kperpbins_grid)),np.sum(np.isinf(kperpbins_grid)),np.sum(np.isnan(kparbins_grid)),np.sum(np.isinf(kparbins_grid)))
-    print("kperpbins_grid.shape,kparbins_grid.shape,P_true.shape: ",kperpbins_grid.shape,kparbins_grid.shape,P_true.shape)
+    print("N nans, infs in kperpbins,kparbins: ",np.sum(np.isnan(kperpbins)),np.sum(np.isinf(kperpbins)),np.sum(np.isnan(kparbins)),np.sum(np.isinf(kparbins)))
+    print("kperpbins.shape,kparbins.shape,P_true.shape: ",kperpbins.shape,kparbins.shape,P_true.shape)
     print("type(P_true) =",type(P_true))
     plt.figure()
-    plt.pcolor(
-               kperpbins_grid,kparbins_grid,
-               P_true.value,
+    plt.pcolormesh(
+               kperpbins.value,kparbins.value,
+               P_true.value.T,
+               edgecolors="k",
                cmap=cmasher.horizon,
                )
+    plt.colorbar()
+    plt.title(P_in_options[-1][1])
     plt.savefig("P_true_validation.png")
     plt.close()
 
     _,axs=plt.subplots(1,5,figsize=(12,6),
                        sharey=True,layout="constrained")
-    im=axs[0].pcolor(
-                     kperpbins_grid.value,kparbins_grid.value,
-                     P_true.value,
+    im=axs[0].pcolormesh(
+                     kperpbins.value,kparbins.value,
+                     P_true.value.T,
                     norm=e2enorm,
                     cmap=cmasher.horizon,
                     # aspect=aspect
@@ -173,7 +184,8 @@ for P_case in P_in_options:
     axs[0].set_title("True power\n ")
 
     res=P_Tb-P_true.value
-    im=axs[1].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+    im=axs[1].pcolormesh(kperpbins.value,kparbins.value,
+                         (res/P_true.value).T,
                     norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
                     # aspect=aspect
                     )
@@ -181,7 +193,8 @@ for P_case in P_in_options:
     axs[1].set_title("From T$_b$")
 
     res=P_TbM-P_true.value
-    im=axs[2].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+    im=axs[2].pcolormesh(kperpbins.value,kparbins.value,
+                         (res/P_true.value).T,
                      norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
                     #  aspect=aspect
                      )
@@ -189,7 +202,8 @@ for P_case in P_in_options:
     axs[2].set_title("                      Fractional residuals\nFrom T$_b$, M")
 
     res=P_TbX-P_true.value
-    im=axs[3].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+    im=axs[3].pcolormesh(kperpbins.value,kparbins.value,
+                         (res/P_true.value).T,
                     norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
                     # aspect=aspect
                     )
@@ -197,7 +211,8 @@ for P_case in P_in_options:
     axs[3].set_title("From T$_b$, X")
 
     res=P_TbMX-P_true.value
-    im=axs[4].pcolor(kperpbins_grid.value,kparbins_grid.value,res/P_true.value,
+    im=axs[4].pcolormesh(kperpbins.value,kparbins.value,
+                         (res/P_true.value).T,
                      norm=CenteredNorm(halfrange=Nsigma*np.std(res/P_true.value)),cmap="managua",
                     #  aspect=aspect
                      )

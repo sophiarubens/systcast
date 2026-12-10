@@ -1283,16 +1283,19 @@ class cosmo_stats(object):
             # bin_width=kparbins[1]-kparbins[0]
             # self.kparbins=kparbins +0.5*bin_width
 
-            kperpbins=np.logspace(np.log10(self.kmin_box_xy.value),np.log10(self.kmax_box_xy.value),self.Nkperp+1)*self.kmin_box_xy.unit
+            # kperpbins=np.logspace(np.log10(self.kmin_box_xy.value),np.log10(self.kmax_box_xy.value),self.Nkperp+1)*self.kmin_box_xy.unit
+            kperpbins=np.log(np.linspace(np.exp(self.kmin_box_xy.value),np.exp(self.kmax_box_xy.value),self.Nkperp+1))*self.kmin_box_xy.unit
             self.kperpbins=kperpbins
 
-            kparbins=np.logspace(np.log10(self.kmin_box_z.value),np.log10(self.kmax_box_z.value),self.Nkpar+1)*self.kmin_box_z.unit
+            # kparbins=np.logspace(np.log10(self.kmin_box_z.value),np.log10(self.kmax_box_z.value),self.Nkpar+1)*self.kmin_box_z.unit
+            kparbins=np.log(np.linspace(np.exp(self.kmin_box_z.value),np.exp(self.kmax_box_z.value),self.Nkpar+1))*self.kmin_box_z.unit
             self.kparbins=kparbins
 
             print("kperpbins=",kperpbins)
             print("kparbins=",kparbins)
             
             self.kperpbins_grid,self.kparbins_grid=np.meshgrid(self.kperpbins,self.kparbins, indexing="ij")
+            self.kperpbins_cartgrid,self.kparbins_cartgrid=np.meshgrid(self.kperpbins,self.kparbins, indexing="xy")
         
             self.bins_to_use=[self.kperpbins.value,self.kparbins.value]
             self.coords_to_use=[kperpgrid3_flat.value,kpargrid3_flat.value]
